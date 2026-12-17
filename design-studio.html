@@ -2090,6 +2090,18 @@
                         if (data.success && data.order && data.order.items) {
                             const order = data.order;
 
+                            // Meta Pixel：付款完成
+                            const purchaseKey = `duet_fb_purchase_${orderId}`;
+                            if (typeof fbq === 'function' && !order.isTest && Number(order.total) > 0 && !localStorage.getItem(purchaseKey)) {
+                                fbq('track', 'Purchase', {
+                                    value: Number(order.total),
+                                    currency: 'TWD',
+                                    content_type: 'product',
+                                    num_items: order.items.length
+                                }, { eventID: orderId });
+                                localStorage.setItem(purchaseKey, '1');
+                            }
+
                             // 恢復購物車資料
                             window.cartItems = order.items;
                             window.lastOrderId = orderId;
