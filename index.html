@@ -1203,11 +1203,11 @@
     <!-- ===== 嘖嘖募資橫幅（結帳模式為 closed/redemption 時顯示，open 時自動隱藏） ===== -->
     <div id="zeczec-banner-container" style="display:none; background:#2C2A26; color:#F1E4C3; text-align:center; padding:18px 20px; font-size:18px; font-weight:600; letter-spacing:0.5px;"></div>
 
-    <!-- ===== 聖誕節檔期最後下單日（2026/12/2 台灣時間 23:59 後自動隱藏） ===== -->
-    <div id="xmas-banner" data-i18n="xmas.banner" style="display:none; background:#F1E4C3; color:#2C2A26; text-align:center; padding:14px 16px; font-size:18px; letter-spacing:0.5px; line-height:1.5;">聖誕節送禮 ｜ 台灣本島 12/2（三）前完成訂購，12/23 前送達</div>
+    <!-- ===== 檔期最後下單日橫條（目前：情人節，2027/1/17 台灣時間 23:59 後自動隱藏） ===== -->
+    <div id="holiday-banner" data-i18n="holiday.banner" style="display:none; background:#F1E4C3; color:#2C2A26; text-align:center; padding:14px 16px; font-size:18px; letter-spacing:0.5px; line-height:1.5;">情人節送禮 ｜ 台灣本島 1/17（日）前完成訂購，春節前送達</div>
     <script>
-        if (Date.now() < Date.parse('2026-12-03T00:00:00+08:00')) {
-            document.getElementById('xmas-banner').style.display = 'block';
+        if (Date.now() < Date.parse('2027-01-18T00:00:00+08:00')) {
+            document.getElementById('holiday-banner').style.display = 'block';
         }
     </script>
 
