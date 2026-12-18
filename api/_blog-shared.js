@@ -311,9 +311,6 @@ main { min-height: 60vh; }
 }
 `;
 
-const POSTHOG = `!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys onSessionId".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-posthog.init('phc_ouDRrx6CU24mFEBcGk5HV4tgGPV8dySaJ7Y4Fot8Qm2k', { api_host: 'https://us.i.posthog.com', person_profiles: 'identified_only', persistence: 'localStorage' });`;
-
 /**
  * 組整頁 HTML。
  * opts: { lang, title, description, canonical, alternates, switchHref, ogImage, ogType, jsonLd, robots, body }
@@ -345,6 +342,7 @@ function renderPage(opts) {
     return `<!DOCTYPE html>
 <html lang="${lang === 'en' ? 'en' : 'zh-TW'}">
 <head>
+<script src="/assets/js/analytics.js"></script>
 <script src="/assets/js/meta-pixel.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -367,7 +365,6 @@ ${desc ? `<meta name="twitter:description" content="${desc}">` : ''}
 <meta name="twitter:image" content="${ogImage}">
 ${jsonLd}
 <script src="/assets/js/config.js"></script>
-<script>${POSTHOG}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cantata+One&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&family=Libre+Caslon+Text:ital@1&display=swap" rel="stylesheet">
