@@ -518,6 +518,7 @@
                 <button class="tab" data-tab="feedback" id="feedbackTab_btn" onclick="switchTab('feedback')" data-i18n="admin.tab.feedback">客戶回饋<span id="feedbackUnreadBadge" style="display:none;margin-left:6px;background:#e53935;color:#fff;font-size:11px;font-weight:bold;padding:1px 6px;border-radius:10px;vertical-align:middle;"></span></button>
                 <button class="tab" data-tab="distributorOrders" onclick="switchTab('distributorOrders')">🌏 代理商訂單</button>
                 <button class="tab" data-tab="distributorAccounts" onclick="switchTab('distributorAccounts')">🤝 代理商管理</button>
+                <button class="tab" data-tab="traffic" onclick="switchTab('traffic')">📈 流量</button>
                 <button class="tab" data-tab="sysAdmin" onclick="switchTab(lastSysTab)" data-i18n="admin.tab.sysadmin">⚙ 系統管理</button>
                 <button class="lang-toggle-btn" onclick="window.toggleLanguage()" style="margin-left:auto;background:transparent;border:1px solid rgba(201,169,110,0.3);color:#c9a96e;padding:6px 12px;border-radius:16px;font-size:11px;letter-spacing:1px;cursor:pointer;font-family:inherit;align-self:center;">EN</button>
             </div>
@@ -1172,6 +1173,57 @@
     </div>
 
     <!-- 製造成本統計 Tab -->
+    <!-- 網站流量（資料來自 PostHog，後端 /api/admin/traffic） -->
+    <div id="trafficTab" style="display:none; padding:24px;">
+        <h2 style="color:#c9a96e; margin-bottom:8px;">網站流量</h2>
+        <p style="color:#999; margin-bottom:20px; font-size:14px;">資料來自 PostHog，只計算正式網站 duet.brendonchen.com，登入過後台的瀏覽器不列入。時間以台灣時間計算，資料最多延遲 10 分鐘。</p>
+
+        <div style="display:flex; gap:8px; margin-bottom:20px;">
+            <button class="traffic-interval-btn" data-interval="day" onclick="setTrafficInterval('day')">日</button>
+            <button class="traffic-interval-btn" data-interval="week" onclick="setTrafficInterval('week')">週</button>
+            <button class="traffic-interval-btn" data-interval="month" onclick="setTrafficInterval('month')">月</button>
+        </div>
+
+        <div id="trafficStatus" style="color:#999; font-size:14px; padding:12px 0;">載入中…</div>
+
+        <div id="trafficContent" style="display:none;">
+            <div style="display:flex; gap:16px; margin-bottom:24px; flex-wrap:wrap;">
+                <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:16px 24px; min-width:140px;">
+                    <div style="color:#999; font-size:12px; margin-bottom:4px;">訪客數</div>
+                    <div id="trafficTotalVisitors" style="color:#c9a96e; font-size:24px; font-weight:600;">—</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:16px 24px; min-width:140px;">
+                    <div style="color:#999; font-size:12px; margin-bottom:4px;">瀏覽量</div>
+                    <div id="trafficTotalPageviews" style="color:#60a5fa; font-size:24px; font-weight:600;">—</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:16px 24px; min-width:140px;">
+                    <div style="color:#999; font-size:12px; margin-bottom:4px;">每位訪客平均瀏覽</div>
+                    <div id="trafficPerVisitor" style="color:#34d399; font-size:24px; font-weight:600;">—</div>
+                </div>
+            </div>
+            <div id="trafficRangeLabel" style="color:#999; font-size:13px; margin:-12px 0 20px;"></div>
+
+            <h3 style="color:#c9a96e; font-size:15px; margin:0 0 12px;">1. 訪客數與瀏覽量趨勢</h3>
+            <div style="position:relative; height:300px; margin-bottom:28px;"><canvas id="trafficChart"></canvas></div>
+
+            <div style="display:flex; gap:32px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:300px;">
+                    <h3 style="color:#c9a96e; font-size:15px; margin:0 0 12px;">2. 熱門頁面</h3>
+                    <div id="trafficTopPages"></div>
+                </div>
+                <div style="flex:1; min-width:300px;">
+                    <h3 style="color:#c9a96e; font-size:15px; margin:0 0 12px;">3. 流量來源（從站外進來的瀏覽）</h3>
+                    <div id="trafficSources"></div>
+                </div>
+            </div>
+
+            <h3 style="color:#c9a96e; font-size:15px; margin:28px 0 4px;">4. 漏斗</h3>
+            <p style="color:#999; font-size:13px; margin:0 0 12px;">範圍內做到每一步的不重複人數；百分比是相對上一步的轉換率。</p>
+            <div id="trafficFunnels" style="display:flex; gap:32px; flex-wrap:wrap;"></div>
+            <div id="trafficUpdatedAt" style="color:#666; font-size:12px; margin-top:24px;"></div>
+        </div>
+    </div>
+
     <div id="quoteStatsTab" style="display:none; padding:24px;">
         <h2 style="color:#c9a96e; margin-bottom:8px;">製造成本統計</h2>
         <p style="color:#999; margin-bottom:24px; font-size:14px;">統計每筆訂單詳情中填寫的「製造廠商報價」，用於預估成本與觀察哪些字母組合／字型的製作成本較高。報價需先在訂單詳情內逐項填寫。</p>
@@ -1732,6 +1784,8 @@
             document.getElementById('loginScreen').style.display = 'none';
             document.getElementById('mainApp').style.display = 'block';
             document.getElementById('currentUser').textContent = currentUser.name || currentUser.username;
+            // 標記這個瀏覽器是內部人員，assets/js/analytics.js 看到就不送 PostHog 資料（避免測試流量灌水）
+            try { localStorage.setItem('duet_internal', '1'); } catch (e) {}
             if (typeof window.initLanguage === 'function') window.initLanguage();
             loadOrders();
             refreshFeedbackUnreadBadge();
@@ -1762,7 +1816,7 @@
             }
             document.getElementById('sysSubTabs').style.display = inSys ? 'flex' : 'none';
 
-            const allTabs = ['orders', 'users', 'promos', 'redeem', 'feedback', 'system', 'fonts', 'caliper', 'print', 'gallery', 'manufacturers', 'quoteStats', 'distributorOrders', 'distributorAccounts'];
+            const allTabs = ['orders', 'users', 'promos', 'redeem', 'feedback', 'system', 'fonts', 'caliper', 'print', 'gallery', 'manufacturers', 'quoteStats', 'distributorOrders', 'distributorAccounts', 'traffic'];
             allTabs.forEach(t => {
                 const el = document.getElementById(t + 'Tab');
                 if (el) el.style.display = t === tab ? 'block' : 'none';
@@ -1792,6 +1846,7 @@
             if (tab === 'quoteStats') loadManufacturingQuoteStats();
             if (tab === 'distributorOrders') loadDistributorOrders();
             if (tab === 'distributorAccounts') loadDistributors();
+            if (tab === 'traffic') loadTraffic();
         }
 
         // 訂單列表勾選後「列印理念」→ 帶著訂單編號切到列印工具分頁，直接跑出批次預覽
@@ -5261,6 +5316,137 @@
         }
 
         // ==================== 製造成本統計 ====================
+
+        // ── 網站流量 ──────────────────────────────────────────────────────────
+        let trafficInterval = 'day';
+        let trafficChart = null;
+        const TRAFFIC_RANGE_LABEL = { day: '最近 30 天', week: '最近 12 週（週一起算）', month: '最近 12 個月' };
+        const TRAFFIC_PAGE_NAMES = {
+            '/': '首頁', '/ai-consultant': 'AI 諮詢', '/design-studio': 'Design Studio',
+            '/order-tracker': '訂單查詢', '/feedback': '回饋', '/privacy': '隱私權政策',
+            '/terms': '服務條款', '/terms-en': '服務條款（英）', '/story-confirm': '確認設計理念',
+            '/design-concept': '設計理念', '/blog': 'Blog 列表',
+        };
+        const TRAFFIC_FUNNELS = [
+            { title: 'AI 諮詢', steps: [
+                ['consultation_started', '開始諮詢'],
+                ['consultation_completed', '完成推薦'],
+                ['consultation_to_studio', '前往 Design Studio'],
+            ] },
+            { title: '購買', steps: [
+                ['studio_entered', '進入 Design Studio'],
+                ['add_to_cart', '加入購物車'],
+                ['checkout_clicked', '點結帳'],
+                ['payment_completed', '付款完成'],
+            ] },
+        ];
+
+        function setTrafficInterval(interval) {
+            trafficInterval = interval;
+            loadTraffic();
+        }
+
+        function loadChartJs() {
+            if (window.Chart) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+                s.onload = resolve;
+                s.onerror = () => reject(new Error('圖表套件載入失敗'));
+                document.head.appendChild(s);
+            });
+        }
+
+        async function loadTraffic() {
+            document.querySelectorAll('.traffic-interval-btn').forEach(b => {
+                const on = b.dataset.interval === trafficInterval;
+                b.style.cssText = `padding:6px 18px; border-radius:16px; cursor:pointer; font-family:inherit; font-size:13px; border:1px solid ${on ? '#c9a96e' : 'rgba(255,255,255,0.2)'}; background:${on ? 'rgba(201,169,110,0.15)' : 'transparent'}; color:${on ? '#c9a96e' : '#999'};`;
+            });
+            const status = document.getElementById('trafficStatus');
+            status.style.display = 'block';
+            status.textContent = '載入中…';
+            try {
+                const [res] = await Promise.all([
+                    fetch(`${window.BACKEND_URL}/api/admin/traffic?interval=${trafficInterval}`, {
+                        headers: { 'Authorization': adminAuthHeader() }
+                    }),
+                    loadChartJs(),
+                ]);
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+                renderTraffic(data.traffic);
+                status.style.display = 'none';
+                document.getElementById('trafficContent').style.display = 'block';
+            } catch (e) {
+                status.textContent = '載入失敗：' + e.message;
+                document.getElementById('trafficContent').style.display = 'none';
+            }
+        }
+
+        function trafficTable(headers, rows) {
+            if (!rows.length) return '<div style="color:#999; font-size:13px;">範圍內沒有資料</div>';
+            const th = headers.map((h, i) => `<th style="text-align:${i ? 'right' : 'left'}; color:#999; font-weight:400; font-size:12px; padding:6px 8px; border-bottom:1px solid rgba(255,255,255,0.1);">${h}</th>`).join('');
+            const tr = rows.map(r => '<tr>' + r.map((c, i) => `<td style="text-align:${i ? 'right' : 'left'}; padding:6px 8px; font-size:13px; border-bottom:1px solid rgba(255,255,255,0.05);">${c}</td>`).join('') + '</tr>').join('');
+            return `<table style="width:100%; border-collapse:collapse;"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+        }
+
+        function renderTraffic(t) {
+            document.getElementById('trafficTotalVisitors').textContent = t.totals.visitors.toLocaleString();
+            document.getElementById('trafficTotalPageviews').textContent = t.totals.pageviews.toLocaleString();
+            document.getElementById('trafficPerVisitor').textContent = t.totals.visitors ? (t.totals.pageviews / t.totals.visitors).toFixed(1) + ' 頁' : '—';
+            document.getElementById('trafficRangeLabel').textContent = `${TRAFFIC_RANGE_LABEL[t.interval]}（${t.start} 起）`;
+
+            const labels = t.trend.map(p => t.interval === 'month' ? p.date.slice(0, 7) : p.date.slice(5).replace('-', '/'));
+            if (trafficChart) trafficChart.destroy();
+            trafficChart = new Chart(document.getElementById('trafficChart'), {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: '訪客數', data: t.trend.map(p => p.visitors), borderColor: '#c9a96e', backgroundColor: 'rgba(201,169,110,0.15)', fill: true, tension: 0.25 },
+                        { label: '瀏覽量', data: t.trend.map(p => p.pageviews), borderColor: '#60a5fa', backgroundColor: 'transparent', tension: 0.25 },
+                    ],
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { labels: { color: '#ccc' } } },
+                    scales: {
+                        x: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        y: { beginAtZero: true, ticks: { color: '#999', precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    },
+                },
+            });
+
+            document.getElementById('trafficTopPages').innerHTML = trafficTable(
+                ['頁面', '瀏覽量', '訪客數'],
+                t.top_pages.map(p => {
+                    const name = TRAFFIC_PAGE_NAMES[p.path] || (p.path.startsWith('/blog/') ? 'Blog 文章' : '');
+                    return [`${name ? esc(name) + ' ' : ''}<span style="color:#888;">${esc(p.path)}</span>`, p.pageviews, p.visitors];
+                })
+            );
+            document.getElementById('trafficSources').innerHTML = trafficTable(
+                ['來源', '訪客數', '進站次數'],
+                t.sources.map(s => [s.source === '$direct' ? '直接輸入／無來源' : esc(s.source), s.visitors, s.entries])
+            );
+
+            document.getElementById('trafficFunnels').innerHTML = TRAFFIC_FUNNELS.map(f => {
+                const counts = f.steps.map(([ev]) => t.events[ev] || 0);
+                const rows = f.steps.map(([, label], i) => {
+                    const width = counts[0] ? Math.round(counts[i] / counts[0] * 100) : 0;
+                    const rate = i === 0 ? '' : (counts[i - 1] ? Math.round(counts[i] / counts[i - 1] * 100) + '%' : '—');
+                    return `<div style="margin-bottom:10px;">
+                        <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px;">
+                            <span>${esc(label)}</span><span>${counts[i]} 人 <span style="color:#34d399; margin-left:6px;">${rate}</span></span>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.05); border-radius:4px; height:8px;"><div style="background:#c9a96e; height:8px; border-radius:4px; width:${width}%;"></div></div>
+                    </div>`;
+                }).join('');
+                return `<div style="flex:1; min-width:300px;"><div style="color:#ccc; font-size:14px; margin-bottom:10px;">${esc(f.title)}</div>${rows}</div>`;
+            }).join('');
+
+            document.getElementById('trafficUpdatedAt').textContent = `資料更新時間：${new Date(t.updated_at).toLocaleString('zh-TW', { hour12: false })}`;
+        }
 
         async function loadManufacturingQuoteStats() {
             try {
