@@ -4705,13 +4705,27 @@
             light2.position.set(5, 5, 10);
             thumbnailScene.add(light1, light2);
 
-            // 複製當前場景的物件；購物車縮圖一律直立（不跟主畫面的傾斜模式）
+            // 複製當前場景的物件；購物車縮圖一律拍配戴時的傾斜，跟四視圖一致（不管主畫面目前在不在傾斜模式，2026-12-30 使用者決定）
             const thumbGroup = new THREE.Group(), thumbRingHolder = new THREE.Group();
             thumbGroup.add(mainMesh.clone());
             thumbGroup.add(thumbRingHolder);
             if (ringMesh) thumbRingHolder.add(ringMesh.clone());
+            const thumbWear = currentWearTilt();
+            if (thumbWear) setPendantPose(thumbGroup, thumbRingHolder, thumbWear.q, thumbWear.contact);
             thumbnailScene.add(thumbGroup);
             if (bailMesh) thumbnailScene.add(bailMesh.clone()); // 墜頭掛在鏈子上永遠直立，不進傾斜群組
+
+            // 傾斜後較寬的作品會超出縮圖邊緣：放不下才把鏡頭拉遠，放得下的維持原本大小
+            thumbGroup.updateMatrixWorld(true);
+            thumbnailCamera.updateMatrixWorld(true);
+            const thumbPos = mainMesh.geometry.attributes.position, thumbV = new THREE.Vector3();
+            const thumbMatrix = thumbGroup.children[0].matrixWorld;
+            let thumbExtent = 0;
+            for (let i = 0; i < thumbPos.count; i++) {
+                thumbV.fromBufferAttribute(thumbPos, i).applyMatrix4(thumbMatrix).project(thumbnailCamera);
+                thumbExtent = Math.max(thumbExtent, Math.abs(thumbV.x), Math.abs(thumbV.y));
+            }
+            if (thumbExtent > 0.95) thumbnailCamera.position.multiplyScalar(thumbExtent / 0.95);
 
             // 渲染
             thumbnailRenderer.render(thumbnailScene, thumbnailCamera);
