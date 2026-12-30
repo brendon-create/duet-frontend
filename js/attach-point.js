@@ -14,7 +14,8 @@
 //   2. 熔接：碰到後再下沉 FUSE，讓圓環跟作品接牢。FUSE 由 RING_CENTER_ABOVE_ATTACH 換算（平頂時掛點 = 頂面，與舊公式一致）。
 //   3. 站得住：接觸點要在圓環正下方 SUPPORT_HALF 以內（容許坡度：下坡側懸空 ≤ SUPPORT_SLACK，約 35°），
 //      或左右兩側都碰到且間距 ≤ GAP_MAX（跨接）。擋掉的是圓環掛在筆畫邊緣外、中心懸空，以及太陡的斜坡。
-//   4. 不穿洞：從正面看，沒有任何筆畫伸進圓環的洞（避免圓環看起來被金屬穿過）。
+//   4. 不穿洞：圓環前後 PIERCE_NEAR 內，沒有任何筆畫伸進圓環的洞（避免圓環被金屬穿過）。
+//      更遠的筆畫只是視覺上重疊、碰不到圓環，不算（Cormorant Garamond E×T：T 橫桿兩端的尖角曾把圓環擠到橫桿一端）。
 //   5. 不埋太深：掛點不低於作品最高點往下 BAND。
 // 挑選（作品擺正優先）：在合格候選裡選離重心垂直線最近的；幾乎同距離才用「右邊」與高度決勝。
 //   作品會不會歪只看掛點與重心的水平距離，跟高度無關，高度只當上限（BAND）。
@@ -62,14 +63,11 @@ export function findAttachPoint(geometry) {
     // 以 (u, v) 存取高度圖：u 沿圓環平面、v 沿管徑方向
     const nu = rotB ? ny : nx, nv = rotB ? nx : ny;
     const H = rotB ? (u, v) => hm[v * ny + u] : (u, v) => hm[u * ny + v];
-    // 從正面看，每個 u 位置上整件作品的最高點（不分前後深度）
-    const faceMax = new Float32Array(nu).fill(-Infinity);
-    for (let u = 0; u < nu; u++) for (let v = 0; v < nv; v++) { const h = H(u, v); if (h > faceMax[u]) faceMax[u] = h; }
 
     const R_IN = 1.0, TUBE = 0.3, R_OUT = R_IN + 2 * TUBE;       // 圓環內半徑、管半徑、外半徑（同 ring-bail.js）
     const FUSE = R_OUT - RING_CENTER_ABOVE_ATTACH;               // 0.4：碰到後再下沉的熔接深度（碰到時中心離表面 R_OUT，最後離掛點 1.2）
-    const BAND = 1.0, TIE = 0.3, GAP_MAX = 2.0, CONTACT = 0.05, SUPPORT_HALF = 0.3, SUPPORT_SLACK = FUSE, SEAT_DROP = 1.0;
-    const RI = Math.round(R_IN / STEP), RO = Math.round(R_OUT / STEP), RB = Math.round(TUBE / STEP), SH = Math.round(SUPPORT_HALF / STEP);
+    const BAND = 1.0, TIE = 0.3, GAP_MAX = 2.0, CONTACT = 0.05, SUPPORT_HALF = 0.3, SUPPORT_SLACK = FUSE, SEAT_DROP = 1.0, PIERCE_NEAR = 1.0;
+    const RI = Math.round(R_IN / STEP), RO = Math.round(R_OUT / STEP), RB = Math.round(TUBE / STEP), SH = Math.round(SUPPORT_HALF / STEP), PN = Math.round(PIERCE_NEAR / STEP);
     // 每個 u 位置在管徑範圍（v ±TUBE）內的最高點：圓環管子碰到的就是這個
     const cm = new Float32Array(nu * nv).fill(-Infinity);
     for (let u = 0; u < nu; u++) for (let v = 0; v < nv; v++) {
@@ -119,8 +117,11 @@ export function findAttachPoint(geometry) {
             let pierce = false;
             for (let a = -RI + 1; a <= RI - 1 && !pierce; a++) {
                 const uu = u + a; if (uu < 0 || uu >= nu) continue;
-                const d = a * STEP;
-                if (faceMax[uu] > z + RING_CENTER_ABOVE_ATTACH - Math.sqrt(R_IN * R_IN - d * d) + CONTACT) pierce = true;
+                const d = a * STEP, holeBottom = z + RING_CENTER_ABOVE_ATTACH - Math.sqrt(R_IN * R_IN - d * d);
+                for (let b = -PN; b <= PN; b++) {
+                    const vv = v + b; if (vv < 0 || vv >= nv) continue;
+                    if (H(uu, vv) > holeBottom + CONTACT) { pierce = true; break; }
+                }
             }
             if (pierce) continue;
             // 7. 管子要坐實：接觸欄在前後 ±TUBE 內若有比接觸面低 SEAT_DROP 以上的格子（沒作品也算），管子就有半邊懸空，不算候選。
