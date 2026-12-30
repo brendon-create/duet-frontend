@@ -23,7 +23,7 @@ export let bailLoading = false; // true 期間墜頭 STL 尚未下載/定位完�
 let bailLoadId = 0; // 每次 createBail 或 resetBailState 遞增，取消過期的 async STL 結果
 
 function getMaterial(materialType, finish, plating) {
-    const mat = window.MATERIALS[materialType];
+    const mat = window.MATERIALS[materialType] || window.MATERIALS['silver925'];
     const roughness = mat.roughness[finish];
     const finalColor = window.PLATING_COLORS[plating] !== null
         ? window.PLATING_COLORS[plating]
