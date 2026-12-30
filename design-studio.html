@@ -76,7 +76,7 @@
 
         <div class="section">
             <!-- 3D 模型重建提示 - Letter1 上方 -->
-            <div id="model-rebuilding-indicator-top" class="loading-pulse" style="
+            <div id="model-rebuilding-indicator-top" class="loading-pulse" data-i18n="studio.model.building" style="
                 display: none;
                 margin-bottom: 8px;
                 padding: 8px 12px;
@@ -216,7 +216,7 @@
         </div>
 
         <!-- 3D 模型重建提示 - 清理零碎部件下方 -->
-        <div id="model-rebuilding-indicator-cleanup" class="loading-pulse" style="
+        <div id="model-rebuilding-indicator-cleanup" class="loading-pulse" data-i18n="studio.model.building" style="
             display: none;
             margin-top: 8px;
             padding: 8px 12px;
@@ -2893,7 +2893,7 @@
             }
 
             // 顯示重建提示
-            ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+            ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup', 'model-rebuilding-indicator-float'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) { el.style.display = 'block'; }
             });
@@ -2919,7 +2919,7 @@
             if (!l1 || !l2 || !f1Name || !f2Name || f1Name === 'reselect' || f2Name === 'reselect') {
                 debug('參數不完整，顯示初始球體');
                 if (!mainMesh || mainMesh.geometry.type !== 'SphereGeometry') showInitialSphere();
-                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup', 'model-rebuilding-indicator-float'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.style.display = 'none';
                 });
@@ -2940,7 +2940,7 @@
                 });
                 // 顯示初始球體，不崩潰
                 if (!mainMesh || mainMesh.geometry.type !== 'SphereGeometry') showInitialSphere();
-                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup', 'model-rebuilding-indicator-float'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.style.display = 'none';
                 });
@@ -2952,7 +2952,7 @@
             // ── 字體規範檢查 ──
             const constraintResult = checkConstraintCombo(f1Name, f2Name, targetHeight);
             if (constraintResult === 'block') {
-                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup', 'model-rebuilding-indicator-float'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.style.display = 'none';
                 });
@@ -2980,7 +2980,7 @@
                 if (myGeneration !== modelGeneration) return; // 已被新的生成取代，由新的那次決定狀態
                 setModelGenerationFailed(true);
                 showToast(window.t('studio.font.loadFailed'));
-                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+                ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup', 'model-rebuilding-indicator-float'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.style.display = 'none';
                 });
@@ -3234,7 +3234,8 @@
             // 隱藏重建提示（渲染完成後立即隱藏）
             const indicatorsToHide2 = [
                 'model-rebuilding-indicator-top',
-                'model-rebuilding-indicator-cleanup'
+                'model-rebuilding-indicator-cleanup',
+                'model-rebuilding-indicator-float'
             ];
             indicatorsToHide2.forEach(id => {
                 const ind = document.getElementById(id);
@@ -4539,7 +4540,7 @@
             setModelGenerationFailed(false);
             isModelGenerating = false;
             window.isModelGenerating = false;
-            ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+            ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup', 'model-rebuilding-indicator-float'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.style.display = 'none';
             });
@@ -7910,6 +7911,9 @@
 
     <!-- 看配戴傾斜：主畫面平常直立，點一下切換成戴起來的自然角度，再點擺正 -->
     <button id="wear-tilt-btn" type="button" data-i18n="studio.wearTilt.btn">看配戴時的傾斜</button>
+
+    <!-- 手機版固定的製作中提示：面板裡的那兩個會被捲走，這個固定在版位下方（電腦版由 CSS 隱藏） -->
+    <div id="model-rebuilding-indicator-float" class="loading-pulse" data-i18n="studio.model.building" style="display: none;">作品模型製作中...</div>
 
     <!-- 背景切換器 -->
     <div id="bg-switcher-hint" data-i18n="studio.bg.hint">可切換背景 ↘</div>

@@ -1401,6 +1401,28 @@
     background: rgba(0, 0, 0, 0.6);
 }
 
+/* ── 手機版固定的「作品模型製作中」提示（電腦版看得到面板裡的提示，不需要） ── */
+#model-rebuilding-indicator-float {
+    position: fixed;
+    top: calc(10px + (100vw - 20px) * 0.425 + 10px); /* 版位列（top 10px、高 42.5% 寬）正下方 */
+    left: 0;
+    right: 0;
+    width: fit-content;
+    margin: 0 auto;
+    z-index: 100;
+    padding: 6px 16px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    border-radius: 20px;
+    font-size: 12px;
+    color: #d4af37;
+    white-space: nowrap;
+    pointer-events: none;
+}
+@media (min-width: 769px) {
+    #model-rebuilding-indicator-float { display: none !important; }
+}
+
 /* ── 背景切換器 ── */
 #bg-switcher {
     position: fixed;
@@ -1722,7 +1744,13 @@
 
 @media (max-width: 768px) {
     #wear-tilt-btn {
-        bottom: calc(36vh + 123px);
+        bottom: calc(36vh + 10px);      /* 左下角，底部跟右邊的背景切換器對齊，不擋作品 */
+        left: 12px;
+        transform: none;
+        max-width: 80px;                /* 文字折成兩行，寬度縮小才不會碰到較寬的作品（M×W 12mm） */
+        white-space: normal;
+        line-height: 1.4;
+        border-radius: 14px;
         padding: 7px 14px;
         font-size: 11.5px;
         letter-spacing: 0.8px;
