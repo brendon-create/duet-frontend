@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { applyCreasedNormals } from './creased-normals.js';
 
 // Ring & Bail 狀態（使用 window.xxx 暴露供外部存取）
 // 主體與圓環掛在 window.pendantGroup（佩戴傾斜用，見 pendant-tilt.js）底下；還沒建立時退回 scene。
@@ -22,7 +23,7 @@ export let bailLoading = false; // true 期間墜頭 STL 尚未下載/定位完�
 let bailLoadId = 0; // 每次 createBail 或 resetBailState 遞增，取消過期的 async STL 結果
 
 function getMaterial(materialType, finish, plating) {
-    const mat = window.MATERIALS[materialType];
+    const mat = window.MATERIALS[materialType] || window.MATERIALS['silver925'];
     const roughness = mat.roughness[finish];
     const finalColor = window.PLATING_COLORS[plating] !== null
         ? window.PLATING_COLORS[plating]
@@ -144,6 +145,7 @@ export function createBail() {
             const scaleXY = targetBailWidth  / Math.max(sizeX, sizeY);
             const scaleZ  = targetBailHeight / sizeZ;
             geometry.scale(scaleXY, scaleXY, scaleZ);
+            applyCreasedNormals(geometry); // 縮放後才算
 
             // 重新計算縮放後的 BBox
             geometry.computeBoundingBox();

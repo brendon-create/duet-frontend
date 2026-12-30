@@ -253,7 +253,10 @@
             return;
         }
         waitForModelSettled()
-            .then(function () { return window.__captureProductAssets(); })
+            .then(function () {
+                if (window.modelGenerationFailed) throw new Error('模型生成失敗，畫面不是目前選的作品');
+                return window.__captureProductAssets();
+            })
             .then(function (assets) {
                 if (!assets || !assets.video) {
                     throw new Error('沒有錄到分享影片（可能是瀏覽器不支援錄影）');
@@ -274,6 +277,11 @@
 
     function handleClick() {
         if (state === 'preparing') return;
+        // 最近一次生成失敗：畫面是上一件作品，跟目前選的字母／字體對不起來
+        if (window.modelGenerationFailed) {
+            window.showToast(window.t('studio.font.loadFailed'));
+            return;
+        }
         if (state === 'ready') {
             openSharePage();
             return;
