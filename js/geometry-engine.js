@@ -20,23 +20,57 @@ export let fontMetaMap = {};
 export const v3FontDataCache = new Map();
 
 /**
+ * 下載 JSON，失敗自動重試，三次都失敗才丟出錯誤
+ */
+async function fetchJsonWithRetry(url) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+            return await res.json();
+        } catch (e) {
+            if (attempt >= 3) throw e;
+            console.warn(`⚠️ [V3] ${url} 載入失敗，重試（${attempt}/3）:`, e.message);
+            await new Promise(r => setTimeout(r, 1000));
+        }
+    }
+}
+
+/**
+ * 確保 fonts.json（含 offset_r）已載入 fontMetaMap，載不到就丟出錯誤。
+ * 同時多處呼叫只下載一次；失敗的結果不快取，下次呼叫會重新下載。
+ */
+let fontMetaPromise = null;
+function ensureFontMeta() {
+    if (!fontMetaPromise) {
+        fontMetaPromise = (async () => {
+            const data = await fetchJsonWithRetry('fonts.json');
+            const list = data.fonts || [];
+            if (list.length === 0) throw new Error('fonts.json 沒有字體資料');
+            list.forEach(f => {
+                const key = typeof f === 'string' ? f : f.name;
+                fontMetaMap[key] = typeof f === 'string'
+                    ? { name: f, offset_r: 0, weight: 400 }
+                    : f;
+            });
+            console.log(`✅ [V3] fontMetaMap 建立完成，共 ${Object.keys(fontMetaMap).length} 種字體`);
+        })().catch(e => {
+            fontMetaPromise = null;
+            throw e;
+        });
+    }
+    return fontMetaPromise;
+}
+
+/**
  * 載入 fonts.json 並建立 name → meta 的查詢表
- * 包含 offset_r 欄位
+ * 包含 offset_r 欄位。這裡失敗只記錄，畫字時 createV3LetterGeometry() 會再載入一次
  */
 export async function initFontMeta() {
     try {
-        const res = await fetch('fonts.json');
-        const data = await res.json();
-        const list = data.fonts || [];
-        list.forEach(f => {
-            const key = typeof f === 'string' ? f : f.name;
-            fontMetaMap[key] = typeof f === 'string'
-                ? { name: f, offset_r: 0, weight: 400 }
-                : f;
-        });
-        console.log(`✅ [V3] fontMetaMap 建立完成，共 ${Object.keys(fontMetaMap).length} 種字體`);
+        await ensureFontMeta();
     } catch (e) {
-        console.warn('⚠️ [V3] 無法載入 fonts.json，offset_r 全部使用 0:', e.message);
+        console.warn('⚠️ [V3] 無法載入 fonts.json:', e.message);
     }
 }
 
@@ -513,11 +547,7 @@ export async function loadV3FontData(fontName) {
     console.log(`[V3] 載入預處理字體資料：${jsonUrl}`);
 
     try {
-        const response = await fetch(jsonUrl);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        const fontData = await response.json();
+        const fontData = await fetchJsonWithRetry(jsonUrl);
         v3FontDataCache.set(fontName, fontData);
         console.log(`[V3] 字體資料載入成功：${fontName}，glyphs 數量：${Object.keys(fontData.glyphs).length}`);
         return fontData;
@@ -653,7 +683,8 @@ export async function createV3LetterGeometry(fontName, letter, targetHeight) {
     console.log(`[V3] 開始生成字母 "${letter}"，字體：${fontName}，目標高度：${targetHeight}mm`);
 
     // ── 步驟 1：載入 V3 預處理 JSON ───────────────────────────
-    const fontData = await loadV3FontData(fontName);
+    // 加粗值（offset_r）一定要先到位，否則會被當成 0、畫出偏細的字
+    const [fontData] = await Promise.all([loadV3FontData(fontName), ensureFontMeta()]);
     const { glyphs } = fontData;
 
     // 取得字元的 charCode

@@ -1464,6 +1464,7 @@
         window.MATERIALS = MATERIALS;
         window.PLATING_COLORS = PLATING_COLORS;
         window.fontMetaMap = fontMetaMap;
+        window.showToast = showToast;
         window.loadedTTFBuffers = loadedTTFBuffers;
         window.loadingTTFState = loadingTTFState;
         window.v3FontDataCache = v3FontDataCache;
@@ -2663,6 +2664,11 @@
         let savedVersions = [null, null];
         let modelTopZ = 0;
         let modelCenter = new THREE.Vector3();
+        let modelGenerationFailed = false; // 標記：最近一次生成失敗，畫面還留著上一件作品（封鎖購物車／分享／存版位，直到下次成功生成）
+        function setModelGenerationFailed(failed) {
+            modelGenerationFailed = failed;
+            window.modelGenerationFailed = failed; // 橋接給分享按鈕（跟 window.isModelGenerating 同一種做法）
+        }
         let modelNeedsCleanup = false;    // 標記：模型有分離部件尚未處理（封鎖購物車）
         let isModelGenerating = false;    // 標記：generateModel() 尚未跑完（封鎖購物車，避免抓到重繪中的殘影 BBox/圓環位置）
         let cleanFragmentsApplied = false; // 標記：使用者已執行清理（傳給後端生成 STL）
@@ -2971,6 +2977,9 @@
                 ]);
             } catch (err) {
                 console.error('[V3 generateModel] 幾何體生成失敗:', err);
+                if (myGeneration !== modelGeneration) return; // 已被新的生成取代，由新的那次決定狀態
+                setModelGenerationFailed(true);
+                showToast(window.t('studio.font.loadFailed'));
                 ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) el.style.display = 'none';
@@ -3218,6 +3227,7 @@
             // ⚡ 優化：延遲計算體積重量（不阻塞渲染）
             setTimeout(() => updateVolumeWeight(), 100);
             
+            if (myGeneration === modelGeneration) setModelGenerationFailed(false);
             debug('Generation complete!'); // Debug
             console.log('[generateModel] 模型生成完成，隱藏指示器');
 
@@ -4293,6 +4303,11 @@
 
         function saveToSlot(slotIndex) {
             if (!mainMesh) return;
+            // 生成中或生成失敗時，畫面是上一件作品、選單是新選的字，存進版位會對不起來
+            if (isModelGenerating || modelGenerationFailed) {
+                showToast(window.t(isModelGenerating ? 'studio.model.updating' : 'studio.font.loadFailed'));
+                return;
+            }
 
             const slotElement = document.querySelector(`[data-slot="${slotIndex + 1}"]`);
             const wasEmpty = slotElement.classList.contains('empty');
@@ -4520,6 +4535,14 @@
             window.letter1BBox = slotData.letter1BBox || {};
             window.letter2BBox = slotData.letter2BBox || {};
 
+            // 版位裡的模型與選單是一致的：解除上次生成失敗的封鎖；還在跑的生成已在上面作廢，它不會自己解鎖
+            setModelGenerationFailed(false);
+            isModelGenerating = false;
+            window.isModelGenerating = false;
+            ['model-rebuilding-indicator-top', 'model-rebuilding-indicator-cleanup'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
             updateVolumeWeight();
         }
 
@@ -4590,6 +4613,12 @@
             // ⏳ 模型還在背景重新運算（例如剛改完尺寸），此時 BBox/圓環位置都還是舊資料，先擋下來
             if (isModelGenerating) {
                 showToast(window.t('studio.model.updating'));
+                return;
+            }
+
+            // ⛔ 最近一次生成失敗：畫面是上一件作品，但下面讀到的是新選的字母／字體／尺寸
+            if (modelGenerationFailed) {
+                showToast(window.t('studio.font.loadFailed'));
                 return;
             }
 
