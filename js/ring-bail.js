@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { applyCreasedNormals } from './creased-normals.js';
 
 // Ring & Bail 狀態（使用 window.xxx 暴露供外部存取）
 // 主體與圓環掛在 window.pendantGroup（佩戴傾斜用，見 pendant-tilt.js）底下；還沒建立時退回 scene。
@@ -144,6 +145,7 @@ export function createBail() {
             const scaleXY = targetBailWidth  / Math.max(sizeX, sizeY);
             const scaleZ  = targetBailHeight / sizeZ;
             geometry.scale(scaleXY, scaleXY, scaleZ);
+            applyCreasedNormals(geometry); // 縮放後才算
 
             // 重新計算縮放後的 BBox
             geometry.computeBoundingBox();
