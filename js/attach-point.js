@@ -17,7 +17,7 @@
 //   4. 不穿洞：圓環前後 PIERCE_NEAR 內，沒有任何筆畫伸進圓環的洞（避免圓環被金屬穿過）。
 //      更遠的筆畫只是視覺上重疊、碰不到圓環，不算（Cormorant Garamond E×T：T 橫桿兩端的尖角曾把圓環擠到橫桿一端）。
 //   5. 不埋太深：掛點不低於作品最高點往下 BAND。
-// 挑選（作品擺正優先）：在合格候選裡選離重心垂直線最近的；幾乎同距離才用「右邊」與高度決勝。
+// 挑選（作品擺正優先）：在合格候選裡選離重心垂直線最近的；幾乎同距離才用「右邊」決勝。
 //   作品會不會歪只看掛點與重心的水平距離，跟高度無關，高度只當上限（BAND）。
 // 網格對齊 0.1mm 的整數倍，回傳的 x、y 可以直接當滑桿值（滑桿 step 0.1）。
 // 回傳 { x, y, z, rot }，rot 為弧度（0 或 π/2）。geometry 需已 computeBoundingBox()。
@@ -28,10 +28,11 @@ export const AUTO_TURN_WIDTH_RATIO = 1.4; // 字母 B 寬度 > 字母 A × 1.4 �
 export function findAttachPoint(geometry) {
     if (geometry.index) geometry = geometry.toNonIndexed();
     if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const STEP = 0.1, bb = geometry.boundingBox, p = geometry.attributes.position.array;
+    const STEP = 0.1, EDGE = 0.01, bb = geometry.boundingBox, p = geometry.attributes.position.array;
     const x0 = Math.floor(bb.min.x / STEP) * STEP, y0 = Math.floor(bb.min.y / STEP) * STEP;
     const nx = Math.ceil((bb.max.x - x0) / STEP) + 1, ny = Math.ceil((bb.max.y - y0) / STEP) + 1;
     const hm = new Float32Array(nx * ny).fill(-Infinity);
+    // EDGE：投影時邊界容許的誤差（mm）。筆畫邊緣剛好壓在格線上時，千分之一 mm 的誤差會讓整段邊緣時有時無，被誤判成懸空（H×T 曾因此偏 0.6）
     let vol = 0, mx = 0, my = 0;
     for (let t = 0; t < p.length; t += 9) {
         const ax = p[t], ay = p[t + 1], az = p[t + 2], bx = p[t + 3], by = p[t + 4], bz = p[t + 5], qx = p[t + 6], qy = p[t + 7], qz = p[t + 8];
@@ -40,8 +41,10 @@ export function findAttachPoint(geometry) {
         vol += v; mx += v * (ax + bx + qx) / 4; my += v * (ay + by + qy) / 4;
         const d = (by - qy) * (ax - qx) + (qx - bx) * (ay - qy);
         if (Math.abs(d) < 1e-12) continue; // 垂直面，從上面看不到
-        const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, qx) - x0) / STEP)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, qx) - x0) / STEP));
-        const j0 = Math.max(0, Math.ceil((Math.min(ay, by, qy) - y0) / STEP)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, qy) - y0) / STEP));
+        const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, qx) - EDGE - x0) / STEP)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, qx) + EDGE - x0) / STEP));
+        const j0 = Math.max(0, Math.ceil((Math.min(ay, by, qy) - EDGE - y0) / STEP)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, qy) + EDGE - y0) / STEP));
+        const D = Math.abs(d), e1 = EDGE * Math.hypot(bx - qx, by - qy) / D, e2 = EDGE * Math.hypot(ax - qx, ay - qy) / D, e3 = EDGE * Math.hypot(ax - bx, ay - by) / D;
+        const zLo = Math.min(az, bz, qz), zHi = Math.max(az, bz, qz);
         for (let i = i0; i <= i1; i++) {
             const px = x0 + i * STEP;
             for (let j = j0; j <= j1; j++) {
@@ -49,8 +52,8 @@ export function findAttachPoint(geometry) {
                 const l1 = ((by - qy) * (px - qx) + (qx - bx) * (py - qy)) / d;
                 const l2 = ((qy - ay) * (px - qx) + (ax - qx) * (py - qy)) / d;
                 const l3 = 1 - l1 - l2;
-                if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
-                const z = l1 * az + l2 * bz + l3 * qz, k = i * ny + j;
+                if (l1 < -e1 || l2 < -e2 || l3 < -e3) continue;
+                const z = Math.min(zHi, Math.max(zLo, l1 * az + l2 * bz + l3 * qz)), k = i * ny + j;
                 if (z > hm[k]) hm[k] = z;
             }
         }
@@ -146,12 +149,12 @@ export function findAttachPoint(geometry) {
     let pool = cands;
     // 挑選：作品擺正優先——在合格候選（站得住、不穿洞、不埋太深、坐實）裡直接選離重心垂直線最近的（左右、前後一起算），
     // 作品掛起來才不會歪。I、B、D 這類字會剛好落在重心正上方；V×V 中央是凹口（太深/懸空）就自然往外到臂尖。
-    // 幾乎同距離（0.05 內）才用「右邊」（掛點在重心右邊，作品逆時針成仰角，像往上寫）與高度決勝。
-    let best = null, bestD = Infinity;
+    // 幾乎同距離（0.05 內）才用「右邊」（掛點在重心右邊，作品逆時針成仰角，像往上寫）決勝；同一邊仍選離重心最近的。
+    let best = null, bestD = Infinity, bestDD = Infinity;
     for (const c of cands) {
         const d = Math.hypot(c.du, c.dv);
-        if (d < bestD - 0.05) { best = c; bestD = d; continue; }
-        if (Math.abs(d - bestD) <= 0.05 && best && (c.right !== best.right ? c.right : c.z > best.z)) { best = c; bestD = Math.min(bestD, d); }
+        if (d < bestD - 0.05) { best = c; bestD = bestDD = d; continue; }
+        if (Math.abs(d - bestD) <= 0.05 && best && (c.right !== best.right ? c.right : d < bestDD)) { best = c; bestDD = d; bestD = Math.min(bestD, d); }
     }
     return { x: round1(best.x), y: round1(best.y), z: best.z, rot: rotB ? Math.PI / 2 : 0 };
 }
